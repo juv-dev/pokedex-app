@@ -345,7 +345,7 @@ export function applyDraftChanges(bytes: Uint8Array, drafts: readonly DraftLike[
   const mons = collectPokemon(doc)
   const byPid = new Map<number, typeof mons[number]>()
   const byLoc = new Map<string, typeof mons[number]>()
-  const claimedLoc = new Set<string>()
+  const claimedTeam = new Set<MNode>()
   for (const m of mons) {
     const pid = asInt(ivarGet(m.node, '@personalID'))
     if (pid != null) byPid.set(pid, m)
@@ -362,8 +362,8 @@ export function applyDraftChanges(bytes: Uint8Array, drafts: readonly DraftLike[
       const loc = locFromKey(draft.instanceKey)
       if (loc && loc.box != null && loc.slot != null) target = byLoc.get(`box${loc.box}:${loc.slot}`)
       else if (loc) {
-        target = mons.find(m => m.inParty && !claimedLoc.has('team:' + m.node) && symOrStr(ivarGet(m.node, '@species')) === draft.speciesId)
-        if (target) claimedLoc.add('team:' + target.node)
+        target = mons.find(m => m.inParty && asInt(ivarGet(m.node, '@personalID')) == null && !claimedTeam.has(m.node) && symOrStr(ivarGet(m.node, '@species')) === draft.speciesId)
+        if (target) claimedTeam.add(target.node)
       }
     }
 

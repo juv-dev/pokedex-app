@@ -15,6 +15,20 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./src/test-setup.ts']
+    setupFiles: ['./test/setup.ts'],
+    include: ['test/unit/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary', 'lcov'],
+      reportsDirectory: 'coverage',
+      include: ['src/**/*.{ts,vue,mjs}'],
+      exclude: ['src/**/*.d.ts', 'src/**/*.d.mts', 'src/main.ts', 'src/lib/types.ts', 'src/data/templates/**'],
+      thresholds: {
+        lines: 90,
+        functions: 90,
+        branches: 90,
+        statements: 90
+      }
+    }
   }
 })

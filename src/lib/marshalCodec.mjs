@@ -472,12 +472,14 @@ function bytesKey(n) {
  */
 export function structuralDiff(a, b, allowPokemonMutations) {
   const diffs = []
-  const seen = new Set()
+  const seen = new Map()
   function walk(x, y, path) {
     if (x === y || diffs.length > 100) return
     if (!x || !y || typeof x !== 'object' || typeof y !== 'object') { if (x !== y) diffs.push(path); return }
-    if (seen.has(x)) return
-    seen.add(x)
+    let pairs = seen.get(x)
+    if (!pairs) { pairs = new Set(); seen.set(x, pairs) }
+    if (pairs.has(y)) return
+    pairs.add(y)
     if (x.k !== y.k) { diffs.push(`${path}<kind ${x.k}!=${y.k}>`); return }
     switch (x.k) {
       case 'prim': if (x.p !== y.p) diffs.push(path); return

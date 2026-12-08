@@ -15,7 +15,6 @@ A web Pokédex for the *Pokémon Añil* fangame (built on Pokémon Essentials), 
 - [TypeScript](https://www.typescriptlang.org/) (strict)
 - [Vite](https://vite.dev/)
 - [Vitest](https://vitest.dev/) + [Vue Test Utils](https://test-utils.vuejs.org/)
-- [Chart.js](https://www.chartjs.org/) for stat visualizations
 - [Reka UI](https://reka-ui.com/) for headless UI primitives
 
 ## Getting started
@@ -25,6 +24,12 @@ pnpm install
 pnpm dev
 ```
 
+The end to end tests need the Playwright Chromium browser, installed once with:
+
+```bash
+pnpm exec playwright install chromium
+```
+
 ## Scripts
 
 | Command | Description |
@@ -32,7 +37,9 @@ pnpm dev
 | `pnpm dev` | Start the Vite dev server |
 | `pnpm build` | Type-check and build for production |
 | `pnpm preview` | Preview the production build |
-| `pnpm test` | Run the test suite with Vitest |
+| `pnpm test` | Run the unit tests with Vitest |
+| `pnpm run test:coverage` | Run the unit tests with coverage (90% threshold) |
+| `pnpm run test:e2e` | Run the Playwright end to end tests |
 
 ## Data pipeline
 
@@ -45,6 +52,10 @@ src/
   components/   Vue components (HUD, dex rail, sheets, save view)
   data/         Generated game data and competitive set templates
   lib/          Domain logic (engine, movepool, templates, save parsing)
+test/
+  unit/         Vitest unit tests
+  e2e/          Playwright end to end tests
+  __mocks__/    Test helpers
 ```
 
 ## Assets
