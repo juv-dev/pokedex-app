@@ -1,30 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PokemonSheet from '../../../../src/components/sheet/PokemonSheet.vue'
-import StatBlock from '../../../../src/components/sheet/StatBlock.vue'
-import type { DexNode, TemplateGameData, TemplateCardVM } from '../../../../src/lib/types'
+import type { DexNode, TemplateDiff, TemplateGameData, TemplateCardVM } from '../../../../src/lib/types'
+import { dexNode, templateCard } from '../../../__mocks__/fixtures'
 
 const gameData = { move: () => undefined } as unknown as TemplateGameData
 
-function card(evs: number[], ivs: number[]): TemplateCardVM {
-  return {
-    tier: 'optimo', tierLabel: 'Óptimo', roleId: 'wall-physical', roleLabel: 'Muro físico',
-    abilityDisplay: '', itemDisplay: '', natureDisplay: '', natureKey: 'TIMID',
-    evs, ivs, moves: [], moveIds: [], justification: '', note: '', bannerText: '', isPrimary: true, alternatives: []
-  } as unknown as TemplateCardVM
-}
+const card = (evs: TemplateCardVM['evs'], ivs: TemplateCardVM['ivs']): TemplateCardVM => templateCard({ evs, ivs })
 
-const node = {
-  internalName: 'VENUSAUR', dexNum: 3, displayName: 'Venusaur', genus: 'Semilla',
-  sprite: '/s.png', types: ['grass', 'poison'], heightM: '2.0', weightKg: '100.0',
-  stats: { hp: 80, attack: 82, defense: 83, 'special-attack': 100, 'special-defense': 100, speed: 80 },
-  eggGroups: [{ name: 'monster', url: '' }],
-  abilities: [{ ability: { name: 'overgrow', url: '' }, is_hidden: false }],
-  stageKind: 'base', isMega: false, megaStone: null, evoLabel: ''
-} as unknown as DexNode
+const node = dexNode()
 
 const baseProps = {
   node, nodes: [node], idx: 0, cards: [], gameData, crumbs: ['Pokédex', '#003', 'Venusaur']
+}
+
+async function statValues(wrapper: ReturnType<typeof mount>, tab: string): Promise<string[]> {
+  const trigger = wrapper.findAll('.sheet-seg-item').find(t => t.text() === tab)!
+  await trigger.trigger('mousedown', { button: 0, ctrlKey: false })
+  await wrapper.vm.$nextTick()
+  return wrapper.findAll('.hud-stat-val').map(v => v.text())
 }
 
 describe('PokemonSheet', () => {
@@ -72,28 +66,29 @@ describe('PokemonSheet', () => {
     const alone = mount(PokemonSheet, { props: { ...baseProps, context: 'dex' as const } })
     expect(alone.find('.sheet-evo').exists()).toBe(false)
 
-    const ivysaur = { ...node, internalName: 'IVYSAUR', displayName: 'Ivysaur', stageKind: 'evo', parentInternalName: 'VENUSAUR', evoLabel: 'Nivel 16' } as unknown as DexNode
+    const ivysaur = dexNode({ internalName: 'IVYSAUR', displayName: 'Ivysaur', stageKind: 'evo', parentInternalName: 'VENUSAUR', evoLabel: 'Nivel 16' })
     const family = mount(PokemonSheet, { props: { ...baseProps, nodes: [node, ivysaur], context: 'dex' as const } })
     expect(family.find('.sheet-evo').exists()).toBe(true)
     expect(family.findAll('.sheet-evo-row')).toHaveLength(2)
   })
 
-  it('should feed the recommended set EVs and IVs to the stat block, ignoring the save file values', () => {
+  it('should show the recommended set EVs and IVs, ignoring the save file values', async () => {
     const recommended = card([4, 0, 0, 252, 0, 252], [31, 0, 31, 31, 31, 31])
     const wrapper = mount(PokemonSheet, {
       props: {
         ...baseProps, context: 'save' as const, cards: [recommended],
         saveEvs: [0, 0, 0, 0, 0, 0], saveIvs: [0, 0, 0, 0, 0, 0]
-      }
+      },
+      attachTo: document.body
     })
-    const stats = wrapper.findComponent(StatBlock)
-    expect(stats.props('evs')).toEqual([4, 0, 0, 252, 0, 252])
-    expect(stats.props('ivs')).toEqual([31, 0, 31, 31, 31, 31])
+    expect(await statValues(wrapper, 'EVs')).toEqual(['4', '0', '0', '252', '0', '252'])
+    expect(await statValues(wrapper, 'IVs')).toEqual(['31', '0', '31', '31', '31', '31'])
+    wrapper.unmount()
   })
 })
 
 describe('PokemonSheet derived data', () => {
-  const stage = (over: Record<string, unknown>) => ({ ...node, ...over }) as unknown as DexNode
+  const stage = (over: Partial<DexNode>): DexNode => dexNode(over)
   const mega = stage({ internalName: 'VENUSAUR', displayName: 'Mega Venusaur', stageKind: 'mega', isMega: true, megaStone: 'Venusaurita', evoLabel: 'Requiere Venusaurita' })
 
   it('should emit prev and next from the navigation buttons', async () => {
@@ -112,39 +107,34 @@ describe('PokemonSheet derived data', () => {
     expect(next.attributes('disabled')).toBeUndefined()
   })
 
-  it('should pass the saved EVs and IVs to the stat block when there is no template card', () => {
+  it('should show the saved EVs and IVs when there is no template card', async () => {
     const wrapper = mount(PokemonSheet, {
-      props: { ...baseProps, context: 'save' as const, saveEvs: [1, 2, 3, 4, 5, 6], saveIvs: [7, 8, 9, 10, 11, 12] }
+      props: { ...baseProps, context: 'save' as const, saveEvs: [1, 2, 3, 4, 5, 6], saveIvs: [7, 8, 9, 10, 11, 12] },
+      attachTo: document.body
     })
-    const block = wrapper.getComponent(StatBlock)
-    expect(block.props('evs')).toEqual([1, 2, 3, 4, 5, 6])
-    expect(block.props('ivs')).toEqual([7, 8, 9, 10, 11, 12])
+    expect(await statValues(wrapper, 'EVs')).toEqual(['1', '2', '3', '4', '5', '6'])
+    expect(await statValues(wrapper, 'IVs')).toEqual(['7', '8', '9', '10', '11', '12'])
+    wrapper.unmount()
   })
 
-  it('should default to zero EVs and perfect IVs without any source', () => {
-    const wrapper = mount(PokemonSheet, { props: { ...baseProps, context: 'dex' as const } })
-    const block = wrapper.getComponent(StatBlock)
-    expect(block.props('evs')).toEqual([0, 0, 0, 0, 0, 0])
-    expect(block.props('ivs')).toEqual([31, 31, 31, 31, 31, 31])
+  it('should default to zero EVs and perfect IVs without any source', async () => {
+    const wrapper = mount(PokemonSheet, { props: { ...baseProps, context: 'dex' as const }, attachTo: document.body })
+    expect(await statValues(wrapper, 'EVs')).toEqual(['0', '0', '0', '0', '0', '0'])
+    expect(await statValues(wrapper, 'IVs')).toEqual(['31', '31', '31', '31', '31', '31'])
+    wrapper.unmount()
   })
 
   it('should mark the stats raised and lowered by the nature of the card', () => {
-    const timid = { ...card([0, 0, 0, 0, 0, 0], [31, 31, 31, 31, 31, 31]), natureKey: 'timid' }
+    const timid = templateCard({ natureKey: 'timid' })
     const wrapper = mount(PokemonSheet, { props: { ...baseProps, cards: [timid], context: 'dex' as const } })
-    const block = wrapper.getComponent(StatBlock)
-    expect(block.props('raisesIdx')).toBe(5)
-    expect(block.props('lowersIdx')).toBe(1)
+    expect(wrapper.findAll('.hud-stat-label').map(l => l.text())).toEqual(['PS', 'Ataque▼', 'Defensa', 'At. Esp.', 'Def. Esp.', 'Velocidad▲'])
   })
 
   it('should not mark any stat for neutral or unknown natures', () => {
-    const hardy = { ...card([0, 0, 0, 0, 0, 0], [31, 31, 31, 31, 31, 31]), natureKey: 'HARDY' }
-    const wrapper = mount(PokemonSheet, { props: { ...baseProps, cards: [hardy], context: 'dex' as const } })
-    const block = wrapper.getComponent(StatBlock)
-    expect(block.props('raisesIdx')).toBeNull()
-    expect(block.props('lowersIdx')).toBeNull()
-    const unknown = { ...hardy, natureKey: '' }
-    const other = mount(PokemonSheet, { props: { ...baseProps, cards: [unknown], context: 'dex' as const } })
-    expect(other.getComponent(StatBlock).props('raisesIdx')).toBeNull()
+    for (const natureKey of ['HARDY', '']) {
+      const wrapper = mount(PokemonSheet, { props: { ...baseProps, cards: [templateCard({ natureKey })], context: 'dex' as const } })
+      expect(wrapper.findAll('.hud-stat-label .mark')).toHaveLength(0)
+    }
   })
 
   it('should describe how an evolved form is obtained, naming the previous species', () => {
@@ -183,8 +173,8 @@ describe('PokemonSheet derived data', () => {
   })
 
   it('should show quality, legend and comparison only in save context', () => {
-    const comparison = {
-      role: 'wall-physical', matchReason: 'role', matchedCount: 1,
+    const comparison: TemplateDiff = {
+      role: 'wall-physical', matchReason: 'primary-default', matchedCount: 1,
       rows: [
         { field: 'nature', status: 'match', templateValue: 'a', savedValue: 'a' },
         { field: 'item', status: 'differs', templateValue: 'a', savedValue: 'b' },
@@ -192,14 +182,14 @@ describe('PokemonSheet derived data', () => {
       ]
     }
     const save = mount(PokemonSheet, {
-      props: { ...baseProps, context: 'save' as const, saveQuality: { score: 91, tier: 'optimo' as const }, saveComparison: comparison as never }
+      props: { ...baseProps, context: 'save' as const, saveQuality: { score: 91, tier: 'optimo' as const }, saveComparison: comparison }
     })
     expect(save.find('.setq').exists()).toBe(true)
     expect(save.find('.sheet-legend').exists()).toBe(true)
     expect(save.find('.setcmp').exists()).toBe(true)
     expect(save.get('.sheet-moves h2').text()).toBe('Movimientos del set')
     const dex = mount(PokemonSheet, {
-      props: { ...baseProps, context: 'dex' as const, saveQuality: { score: 91, tier: 'optimo' as const }, saveComparison: comparison as never }
+      props: { ...baseProps, context: 'dex' as const, saveQuality: { score: 91, tier: 'optimo' as const }, saveComparison: comparison }
     })
     expect(dex.find('.setq').exists()).toBe(false)
     expect(dex.find('.sheet-legend').exists()).toBe(false)

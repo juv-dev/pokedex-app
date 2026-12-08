@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import StatBlock from '../../../../src/components/sheet/StatBlock.vue'
 
 const base = {
@@ -73,8 +73,10 @@ describe('StatBlock tabs', () => {
     const wrapper = mount(StatBlock, { props: base, attachTo: document.body })
     await select(wrapper, 'IVs')
     await wrapper.setProps({ showIvs: false })
+    await flushPromises()
     expect(wrapper.findAll('.sheet-seg-item').map(t => t.text())).toEqual(['Base', 'EVs'])
-    expect(wrapper.find('[role="tabpanel"][data-state="active"]').attributes('id') ?? '').toContain('base')
+    expect(wrapper.findAll('.sheet-seg-item')[0].attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('.hud-stat-val').map(v => v.text())).toEqual(['80', '100', '123', '122', '120', '80'])
     wrapper.unmount()
   })
 })
