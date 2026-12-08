@@ -3,6 +3,20 @@ import { applyDraftChanges, applyRecommendedSets, downloadBytes, type DraftLike 
 import { collectPokemon, ivarGet, load, symOrStr, asInt } from '../../../src/lib/marshalCodec.mjs'
 import { arr, hash, marshal, obj, str, sym, type MNode } from '../../__mocks__/marshalBytes'
 
+vi.mock('../../../src/lib/recommendedSet', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../src/lib/recommendedSet')>()
+  const viable: Awaited<ReturnType<typeof actual.recommendedSetFor>> = {
+    source: 'template', tier: 'viable', referenceFrom: null, megaFormName: null,
+    base: [60, 60, 60, 60, 60, 60], evs: [0, 252, 0, 0, 4, 252], ivs: [31, 31, 31, 31, 31, 31],
+    moves: [{ id: 'TACKLE', pp: 35 }], nature: 'ADAMANT', item: 'LEFTOVERS', ability: 'OVERGROW'
+  }
+  return {
+    ...actual,
+    recommendedSetFor: (name: string, opts?: Parameters<typeof actual.recommendedSetFor>[1]) =>
+      name === 'VIABLEMON' ? Promise.resolve(viable) : actual.recommendedSetFor(name, opts)
+  }
+})
+
 const STAT_KEYS = ['HP', 'ATTACK', 'DEFENSE', 'SPECIAL_ATTACK', 'SPECIAL_DEFENSE', 'SPEED']
 const statHash = (values: number[]): MNode => hash(STAT_KEYS.map((k, i) => [sym(k), values[i]] as [MNode, MNode]))
 const move = (id: string): MNode => obj('Pokemon::Move', { '@id': sym(id), '@ppup': 0, '@pp': 10 })
@@ -75,14 +89,13 @@ describe('applyRecommendedSets skip reasons', () => {
   })
 
   it('should skip Pokémon whose recommended tier is not optimal when asked to', async () => {
-    const result = await applyRecommendedSets(save([mon('BULBASAUR')]), { includeNatureItemAbility: false, onlyOptimo: true })
-    const record = result.records[0]
-    if (record.tier !== 'optimo') {
-      expect(record.skippedReason).toBe('no es óptimo')
-      expect(result.totals.applied).toBe(0)
-    } else {
-      expect(result.totals.applied).toBe(1)
-    }
+    const result = await applyRecommendedSets(save([mon('VIABLEMON')]), { includeNatureItemAbility: false, onlyOptimo: true })
+    expect(result.records[0]).toMatchObject({ tier: 'viable', applied: false, skippedReason: 'no es óptimo' })
+    expect(result.totals).toMatchObject({ mons: 1, applied: 0, skipped: 1 })
+
+    const permissive = await applyRecommendedSets(save([mon('VIABLEMON')]), { includeNatureItemAbility: false, onlyOptimo: false })
+    expect(permissive.records[0]).toMatchObject({ tier: 'viable', applied: true, skippedReason: null })
+    expect(permissive.totals.applied).toBe(1)
   })
 
   it('should skip Pokémon whose EVs or IVs cannot be read', async () => {
