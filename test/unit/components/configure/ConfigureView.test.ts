@@ -5,6 +5,7 @@ import { usePokemonDrafts } from '../../../../src/composables/usePokemonDrafts'
 import { MemoryBackend } from '../../../../src/lib/draftStore'
 import { instanceKeyOf } from '../../../../src/lib/instanceKey'
 import { saveFavorites } from '../../../../src/lib/favorites'
+import { useFavorites } from '../../../../src/composables/useFavorites'
 import { recommendedSetFor } from '../../../../src/lib/recommendedSet'
 import { STAT_KEYS, type TeamSummary } from '../../../../src/lib/team'
 
@@ -36,6 +37,8 @@ async function selectFirst(wrapper: ReturnType<typeof mountView>['wrapper'], idl
 beforeEach(() => {
   pid = 1
   saveFavorites([])
+  const shared = useFavorites()
+  for (const name of [...shared.favorites.value]) shared.toggleFavorite(name)
 })
 
 describe('ConfigureView', () => {
@@ -224,5 +227,135 @@ describe('ConfigureView', () => {
     expect(wrapper.findAll('.cfg-card')).toHaveLength(2)
     await evoTab!.trigger('click')
     expect(wrapper.findAll('.cfg-card')).toHaveLength(1)
+  })
+})
+
+describe('ConfigureView drafts and filters', () => {
+  async function applyActive(wrapper: ReturnType<typeof mountView>['wrapper'], idle: () => Promise<void>) {
+    await selectFirst(wrapper, idle)
+    await wrapper.get('.cfg-panel-apply').trigger('click')
+    await idle()
+    await flushPromises()
+  }
+
+  it('should discard the draft of the active instance', async () => {
+    const summary = mon({ internalName: 'CHARIZARD', inParty: true })
+    const { wrapper, drafts, idle } = mountView([summary])
+    await applyActive(wrapper, idle)
+    expect(drafts.getDraft(instanceKeyOf(summary))).toBeDefined()
+    await wrapper.get('.cfg-panel-discard').trigger('click')
+    await idle()
+    await flushPromises()
+    expect(drafts.getDraft(instanceKeyOf(summary))).toBeUndefined()
+    expect(wrapper.find('.cfg-review').exists()).toBe(false)
+  })
+
+  it('should ask for confirmation before clearing every draft and cancel on blur', async () => {
+    const summary = mon({ internalName: 'CHARIZARD', inParty: true })
+    const { wrapper, drafts, idle } = mountView([summary])
+    await applyActive(wrapper, idle)
+    const clear = wrapper.get('.cfg-clear-all')
+    await clear.trigger('click')
+    expect(clear.text()).toContain('Confirmar: borrar los 1 borradores')
+    expect(drafts.getDraft(instanceKeyOf(summary))).toBeDefined()
+    await clear.trigger('blur')
+    expect(wrapper.get('.cfg-clear-all').text()).toContain('Descartar todos los borradores')
+    await clear.trigger('click')
+    await clear.trigger('click')
+    await idle()
+    await flushPromises()
+    expect(drafts.getDraft(instanceKeyOf(summary))).toBeUndefined()
+  })
+
+  it('should keep the favorite flag of the draft in sync with the heart of the active instance', async () => {
+    const summary = mon({ internalName: 'CHARIZARD', inParty: true })
+    const { wrapper, drafts, idle } = mountView([summary])
+    await applyActive(wrapper, idle)
+    expect(drafts.getDraft(instanceKeyOf(summary))?.favorite).toBe(false)
+    await wrapper.get('.cfg-card-fav').trigger('click')
+    await idle()
+    await flushPromises()
+    expect(drafts.getDraft(instanceKeyOf(summary))?.favorite).toBe(true)
+    expect(wrapper.get('.cfg-fav-toggle').text()).toContain('1')
+  })
+
+  it('should show only favorites when the favorites filter is on', async () => {
+    const { wrapper } = mountView([
+      mon({ internalName: 'CHARIZARD', inParty: true }),
+      mon({ internalName: 'PIKACHU', boxSlot: 1 })
+    ])
+    await wrapper.findAll('.cfg-card-fav')[0].trigger('click')
+    await wrapper.get('.cfg-fav-toggle').trigger('click')
+    expect(wrapper.findAll('.cfg-card')).toHaveLength(1)
+    expect(wrapper.get('.cfg-fav-toggle').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('.cfg-fav-toggle').trigger('click')
+    expect(wrapper.findAll('.cfg-card')).toHaveLength(2)
+  })
+
+  it('should filter the pending instances and hide those that already have a draft', async () => {
+    const mons = [
+      mon({ internalName: 'CHARIZARD', inParty: true }),
+      mon({ internalName: 'PIKACHU', boxSlot: 1 })
+    ]
+    const { wrapper, idle } = mountView(mons)
+    await applyActive(wrapper, idle)
+    const pendingTab = wrapper.findAll('.cfg-scope-tab').find(t => /pendientes/i.test(t.text()))!
+    await pendingTab.trigger('click')
+    expect(wrapper.findAll('.cfg-card')).toHaveLength(1)
+    expect(wrapper.get('.cfg-card').text()).toContain('Pikachu')
+  })
+
+  it('should keep counting an instance as pending when its evaluation is not possible', async () => {
+    const { wrapper, idle } = mountView([mon({ internalName: 'NOTASPECIES', inParty: true })])
+    await idle()
+    await flushPromises()
+    expect(wrapper.text()).toContain('1 pendientes')
+    expect(wrapper.get('.cfg-apply-all').text()).toContain('1 pendiente')
+  })
+
+  it('should go back to the first page when the filters change and clamp the page to the available ones', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => mon({ internalName: 'CHARIZARD', boxSlot: i }))
+    const { wrapper } = mountView(many)
+    await wrapper.findAll('.cfg-pager-num')[2].trigger('click')
+    expect(wrapper.get('.cfg-pager-range').text()).toBe('13–18 de 20')
+    await wrapper.get('.cfg-search input').setValue('zzz')
+    expect(wrapper.get('.cfg-pager-range').text()).toBe('Sin resultados')
+    expect(wrapper.get('.cfg-empty').text()).toContain('Nada coincide')
+  })
+
+  it('should filter by box', async () => {
+    const { wrapper } = mountView([
+      mon({ internalName: 'CHARIZARD', boxIndex: 0, boxName: 'Caja 1' }),
+      mon({ internalName: 'PIKACHU', boxIndex: 1, boxName: 'Caja 2', boxSlot: 0 })
+    ])
+    await wrapper.findAll('.cfg-scope-tab')[2].trigger('click')
+    expect(wrapper.findAll('.cfg-card')).toHaveLength(2)
+  })
+
+  it('should select an initial instance given by key', async () => {
+    const summary = mon({ internalName: 'CHARIZARD', inParty: true })
+    const drafts = usePokemonDrafts(new MemoryBackend())
+    const wrapper = mount(ConfigureView, {
+      props: { summaries: [summary], saveId: 'save:test', drafts, fileName: 'x', initialKey: instanceKeyOf(summary) }
+    })
+    await flushPromises()
+    expect(wrapper.find('.cfg-panel-apply').exists()).toBe(true)
+  })
+
+  it('should reset what it evaluated when another save is loaded', async () => {
+    const summary = mon({ internalName: 'CHARIZARD', inParty: true })
+    const { wrapper, idle } = mountView([summary])
+    await idle()
+    await wrapper.setProps({ saveId: 'save:other' })
+    await idle()
+    await flushPromises()
+    expect(wrapper.findAll('.cfg-card')).toHaveLength(1)
+  })
+
+  it('should open the review when there are drafts', async () => {
+    const { wrapper, idle } = mountView([mon({ internalName: 'CHARIZARD', inParty: true })])
+    await applyActive(wrapper, idle)
+    await wrapper.get('.cfg-review').trigger('click')
+    expect(wrapper.emitted('review')).toHaveLength(1)
   })
 })
