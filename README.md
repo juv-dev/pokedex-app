@@ -15,7 +15,6 @@ A web Pokédex for the *Pokémon Añil* fangame (built on Pokémon Essentials), 
 - [TypeScript](https://www.typescriptlang.org/) (strict)
 - [Vite](https://vite.dev/)
 - [Vitest](https://vitest.dev/) + [Vue Test Utils](https://test-utils.vuejs.org/)
-- [Chart.js](https://www.chartjs.org/) for stat visualizations
 - [Reka UI](https://reka-ui.com/) for headless UI primitives
 
 ## Getting started
