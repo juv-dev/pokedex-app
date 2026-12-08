@@ -56,3 +56,46 @@ describe('findAllPokemon', () => {
     expect(species).not.toContain('VICTREEBEL')
   })
 })
+
+describe('findAllPokemon traversal', () => {
+  it('should name an unnamed box after its position', () => {
+    const storage: MarshalUserObject = {
+      __class: 'PokemonStorage',
+      __ivars: { '@boxes': [box('', [mon('EEVEE')])] }
+    }
+    expect(findAllPokemon(storage)[0].boxName).toBe('Caja 1')
+  })
+
+  it('should ignore boxes without a Pokémon array and non-Pokémon box entries', () => {
+    const storage: MarshalUserObject = {
+      __class: 'PokemonStorage',
+      __ivars: { '@boxes': [{ __class: 'PokemonBox', __ivars: { '@name': 'X', '@pokemon': null } }, 'junk', box('Y', ['junk', mon('MEW')]) ] }
+    }
+    expect(findAllPokemon(storage).map(p => speciesOf(p.obj))).toEqual(['MEW'])
+  })
+
+  it('should visit a shared box only once', () => {
+    const shared = box('Shared', [mon('MEW')])
+    const storage: MarshalUserObject = { __class: 'PokemonStorage', __ivars: { '@boxes': [shared, shared] } }
+    expect(findAllPokemon(storage)).toHaveLength(1)
+  })
+
+  it('should walk into nested objects and plain hashes, keeping the party flag', () => {
+    const root = { wrapper: { __class: 'Trainer', __ivars: { '@party': [mon('PIKACHU')], '@other': [mon('LOST')] } } }
+    const found = findAllPokemon(root)
+    expect(found.map(p => [speciesOf(p.obj), p.inParty])).toEqual([['PIKACHU', true]])
+  })
+
+  it('should walk objects of PokemonStorage type that carry no box array as ordinary objects', () => {
+    const storage: MarshalUserObject = { __class: 'PokemonStorage', __ivars: { '@party': [mon('MEW')] } }
+    expect(findAllPokemon(storage)).toHaveLength(1)
+  })
+
+  it('should return nothing for primitives and cyclic structures it already visited', () => {
+    const loop: unknown[] = []
+    loop.push(loop)
+    expect(findAllPokemon(42)).toEqual([])
+    expect(findAllPokemon(null)).toEqual([])
+    expect(findAllPokemon(loop)).toEqual([])
+  })
+})
