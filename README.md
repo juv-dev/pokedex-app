@@ -24,6 +24,12 @@ pnpm install
 pnpm dev
 ```
 
+The end to end tests need the Playwright Chromium browser, installed once with:
+
+```bash
+pnpm exec playwright install chromium
+```
+
 ## Scripts
 
 | Command | Description |
