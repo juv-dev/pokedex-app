@@ -1,8 +1,6 @@
-name: Security Scan
+name: Workflow Security Scan
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
   schedule:
@@ -12,19 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  vulnerability-scan:
-    runs-on: ubuntu-latest
+  security:
+    name: Security
     permissions:
       contents: read
-      actions: read
-      security-events: write
-    steps:
-      - uses: juv-dev/workflows-frontend/.github/actions/vulnerability-scan@main
-
-  supply-chain:
-    needs: vulnerability-scan
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: juv-dev/workflows-frontend/.github/actions/supply-chain@main
+    uses: juv-dev/workflows/.github/workflows/security-scan.yml@v1
