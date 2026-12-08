@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { asInt, collectPokemon, hashGet, ivarGet, load, symOrStr } from '../../src/lib/marshalCodec.mjs'
+import { asInt, collectPokemon, hashGet, ivarGet, load, symOrStr, type FoundMon } from '../../src/lib/marshalCodec.mjs'
 import { expect, test } from './fixtures'
 import { arr, hash, marshal, obj, str, sym, type MNode } from '../__mocks__/marshalBytes'
 
@@ -38,6 +38,11 @@ function saveFile(): Buffer {
   return Buffer.from(marshal(root))
 }
 
+const moveCount = (node: FoundMon['node']): number => {
+  const items = ivarGet(node, '@moves')?.items
+  return Array.isArray(items) ? items.length : -1
+}
+
 test.describe('save editing flow', () => {
   test('should import a save, configure a Pokémon and export the edited copy', async ({ page }) => {
     await page.goto('/')
@@ -73,12 +78,12 @@ test.describe('save editing flow', () => {
 
     const evs = STAT_KEYS.map(key => asInt(hashGet(ivarGet(edited.node, '@ev'), key)))
     expect(evs.reduce((sum: number, value: number | null) => sum + (value ?? 0), 0)).toBeGreaterThan(0)
-    expect((ivarGet(edited.node, '@moves') as { items: unknown[] }).items).toHaveLength(4)
+    expect(moveCount(edited.node)).toBe(4)
     expect(symOrStr(ivarGet(edited.node, '@species'))).toBe('PIKACHU')
 
     const untouchedEvs = STAT_KEYS.map(key => asInt(hashGet(ivarGet(untouched.node, '@ev'), key)))
     expect(untouchedEvs).toEqual([0, 0, 0, 0, 0, 0])
-    expect((ivarGet(untouched.node, '@moves') as { items: unknown[] }).items).toHaveLength(1)
+    expect(moveCount(untouched.node)).toBe(1)
   })
 
   test('should reject a file that is not a Marshal save', async ({ page }) => {

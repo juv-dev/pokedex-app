@@ -4,6 +4,7 @@ import {
 } from '../../../src/lib/engine'
 import type { MoveDetail, Role, StatMap } from '../../../src/lib/types'
 import type { AnilMoveData } from '../../../src/lib/anilData'
+import { anilMove } from '../../__mocks__/fixtures'
 
 const mv = (name: string, type: string, damage_class: MoveDetail['damage_class'], power: number | null = 80, accuracy: number | null = 100): MoveDetail =>
   ({ name, label: name, type, damage_class, power, accuracy })
@@ -132,9 +133,9 @@ describe('pickMoveset for choice items', () => {
 
 describe('movesDetailedFromPool', () => {
   const data: Record<string, AnilMoveData> = {
-    A: { name: 'Ataque', type: 'fire', category: 'Physical', power: 40, accuracy: 100, pp: 15 } as AnilMoveData,
-    B: { name: 'Beta', type: 'water', category: 'Special', power: null, accuracy: null, pp: null } as AnilMoveData,
-    C: { name: 'Ce', type: 'grass', category: 'Weird', power: 0, accuracy: 0, pp: 5 } as AnilMoveData
+    A: anilMove({ name: 'Ataque', type: 'fire', category: 'Physical', power: 40, accuracy: 100, pp: 15 }),
+    B: anilMove({ name: 'Beta', type: 'water', category: 'Special' }),
+    C: anilMove({ name: 'Ce', type: 'grass', category: 'Weird', power: 0, accuracy: 0, pp: 5 })
   }
 
   it('should translate unique known moves keeping their order', () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MoveList from '../../../../src/components/sheet/MoveList.vue'
-import type { TemplateCardVM, TemplateGameData } from '../../../../src/lib/types'
+import type { TemplateGameData } from '../../../../src/lib/types'
+import { templateCard } from '../../../__mocks__/fixtures'
 
 vi.mock('../../../../src/lib/anilData', async orig => {
   const actual = await orig<typeof import('../../../../src/lib/anilData')>()
@@ -16,9 +17,7 @@ const gameData = {
   }[id])
 } as unknown as TemplateGameData
 
-const card = {
-  moveIds: ['GIGADRAIN', 'TOXIC'], moves: ['Gigadrenado', 'Tóxico']
-} as TemplateCardVM
+const card = templateCard({ moveIds: ['GIGADRAIN', 'TOXIC'], moves: ['Gigadrenado', 'Tóxico'] })
 
 describe('MoveList', () => {
   it('should show an empty state when there is no set', () => {
@@ -43,7 +42,7 @@ describe('MoveList', () => {
   })
 
   it('should keep the set order so it matches what gets written to the save', () => {
-    const asWritten = { moveIds: ['TOXIC', 'GIGADRAIN'], moves: ['Tóxico', 'Gigadrenado'] } as TemplateCardVM
+    const asWritten = templateCard({ moveIds: ['TOXIC', 'GIGADRAIN'], moves: ['Tóxico', 'Gigadrenado'] })
     const wrapper = mount(MoveList, { props: { card: asWritten, gameData, nodeTypes: ['grass', 'poison'] } })
     const names = wrapper.findAll('.sheet-move-name').map(m => m.text())
     expect(names[0]).toContain('#200 · Tóxico')
@@ -53,7 +52,7 @@ describe('MoveList', () => {
 
 describe('MoveList fallbacks', () => {
   it('should label unknown moves with the card text and neutral defaults', () => {
-    const unknown = { moveIds: ['MYSTERY', 'OTHER'], moves: ['Misterio'] } as TemplateCardVM
+    const unknown = templateCard({ moveIds: ['MYSTERY', 'OTHER'], moves: ['Misterio'] })
     const wrapper = mount(MoveList, { props: { card: unknown, gameData, nodeTypes: ['grass'], title: 'Mi set' } })
     expect(wrapper.get('h2').text()).toBe('Mi set')
     const names = wrapper.findAll('.sheet-move-name').map(n => n.text())

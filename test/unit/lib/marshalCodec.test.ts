@@ -9,6 +9,8 @@ import {
   sym, unknownType, userdef, usrmarshal, wrapped, type MNode
 } from '../../__mocks__/marshalBytes'
 
+type CodecNode = Parameters<typeof ivarSet>[0]
+
 const roundtrip = (node: MNode): { before: Uint8Array; after: Uint8Array } => {
   const before = marshal(node)
   return { before, after: dump(load(before)) }
@@ -58,7 +60,7 @@ describe('marshal codec load/dump', () => {
   })
 
   it('should refuse to write a node of an unknown kind', () => {
-    expect(() => dump({ major: 4, minor: 8, root: { k: 'mystery' } })).toThrow("cannot write node kind 'mystery'")
+    expect(() => dump({ major: 4, minor: 8, root: { k: 'mystery' } as unknown as CodecNode })).toThrow("cannot write node kind 'mystery'")
   })
 
   it('should read a class name symbol wrapped with an encoding ivar and write it back as a plain symbol', () => {
@@ -95,15 +97,16 @@ describe('marshal codec node helpers', () => {
   })
 
   it('should get and set instance variables', () => {
-    const node = { k: 'object', cls: 'X', ivars: [] as unknown[] }
+    const node: CodecNode & { ivars: unknown[] } = { k: 'object', cls: 'X', ivars: [] }
     expect(ivarGet(node, '@a')).toBeUndefined()
     expect(ivarGet(undefined, '@a')).toBeUndefined()
-    expect(ivarGet({ k: 'int', v: 1 }, '@a')).toBeUndefined()
+    const integer: CodecNode = { k: 'int', v: 1 }
+    expect(ivarGet(integer, '@a')).toBeUndefined()
     ivarSet(node, '@a', int(1))
     ivarSet(node, '@a', int(2))
     expect(asInt(ivarGet(node, '@a'))).toBe(2)
     expect(node.ivars).toHaveLength(1)
-    const bare: { k: string; ivars?: unknown[] } = { k: 'object' }
+    const bare: CodecNode & { ivars?: unknown[] } = { k: 'object' }
     ivarSet(bare, '@b', int(3))
     expect(bare.ivars).toHaveLength(1)
   })
@@ -138,7 +141,9 @@ describe('marshal codec node helpers', () => {
 
   it('should visit every reachable node once, including cycles', () => {
     const doc = load(marshal(arr(hash([[sym('k'), obj('Deep', { '@v': 1 })]], 9), wrapped('W', arr(usrmarshal('U', 3))))))
-    doc.root.items.push(doc.root)
+    const items = doc.root.items
+    if (!Array.isArray(items)) throw new Error('expected an array root')
+    items.push(doc.root)
     const kinds: string[] = []
     eachObject(doc, (n: { k: string }) => kinds.push(n.k))
     expect(kinds).toEqual(expect.arrayContaining(['array', 'hash', 'object', 'wrapped', 'usrmarshal', 'int']))
@@ -149,7 +154,7 @@ describe('marshal codec node helpers', () => {
     const doc = load(marshal(arr(obj('A', { '@x': hash([[sym('k'), wrapped('W', usrmarshal('U', sym('deep')))]], sym('dflt')) }))))
     const table = buildSymTable(doc)
     expect([...table.keys()].sort()).toEqual(['@x', 'deep', 'dflt', 'k'])
-    expect(table.get('k').name).toBe('k')
+    expect(table.get('k')?.name).toBe('k')
   })
 })
 
@@ -186,7 +191,7 @@ describe('collectPokemon', () => {
       sym('s'),
       1
     )
-    const species = collectPokemon(load(marshal(root))).map((f: { node: unknown }) => symOrStr(ivarGet(f.node, '@species')))
+    const species = collectPokemon(load(marshal(root))).map(f => symOrStr(ivarGet(f.node, '@species')))
     expect(species).toEqual(['PIKACHU', 'ABRA', 'KADABRA'])
   })
 

@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { heuristicToCardVM, templateMovesToDetails, toCardVM, TIER_LABEL } from '../../../src/lib/templateView'
 import type { AlternativeSlot, CompetitiveSet, LoadedTemplateEntry, MoveDetail, TemplateGameData } from '../../../src/lib/types'
-import type { AnilMoveData } from '../../../src/lib/anilData'
+import { anilMove } from '../../__mocks__/fixtures'
 
-const moves: Record<string, Partial<AnilMoveData>> = {
-  EARTHQUAKE: { name: 'Terremoto', type: 'ground', category: 'Physical', power: 100, accuracy: 100, pp: 10 },
-  GROWL: { name: 'Gruñido', type: 'normal', category: 'Status', power: null, accuracy: null, pp: null },
-  WEIRD: { name: 'Raro', type: 'ghost', category: 'Other', power: 0, accuracy: 0, pp: 5 }
+const moves = {
+  EARTHQUAKE: anilMove({ name: 'Terremoto', type: 'ground', category: 'Physical', power: 100, accuracy: 100, pp: 10 }),
+  GROWL: anilMove({ name: 'Gruñido', type: 'normal', category: 'Status' }),
+  WEIRD: anilMove({ name: 'Raro', type: 'ghost', category: 'Other', power: 0, accuracy: 0, pp: 5 })
 }
+const moveById = new Map(Object.entries(moves))
 
 const gameData: TemplateGameData = {
   species: () => null,
-  move: id => (moves[id] as AnilMoveData | undefined) ?? null,
+  move: id => moveById.get(id) ?? null,
   abilityName: id => (id === 'THICKFAT' ? 'Sebo' : null),
   itemName: id => (id === 'LEFTOVERS' ? 'Restos' : null),
   legalMovepool: () => new Set(),
@@ -35,7 +36,7 @@ const entry = (over: Partial<LoadedTemplateEntry> = {}): LoadedTemplateEntry => 
   downgraded: false,
   reasons: [],
   ...over
-} as unknown as LoadedTemplateEntry)
+})
 
 describe('templateMovesToDetails', () => {
   it('should describe known moves and fall back to safe defaults for unknown ones', () => {
@@ -70,7 +71,7 @@ describe('toCardVM', () => {
   })
 
   it('should keep unknown ability, item and nature ids as they are', () => {
-    const card = toCardVM(entry({ ability: 'MYSTERY', item: 'MYSTERYITEM', nature: 'weird' as never }), gameData)
+    const card = toCardVM(entry({ ability: 'MYSTERY', item: 'MYSTERYITEM', nature: 'weird' }), gameData)
     expect(card.abilityDisplay).toBe('MYSTERY')
     expect(card.itemDisplay).toBe('MYSTERYITEM')
     expect(card.natureDisplay).toBe('weird')
@@ -78,7 +79,7 @@ describe('toCardVM', () => {
   })
 
   it('should show an empty ability when the template has none and an empty nature key without nature', () => {
-    const card = toCardVM(entry({ ability: '', nature: '' as never }), gameData)
+    const card = toCardVM(entry({ ability: '', nature: '' }), gameData)
     expect(card.abilityDisplay).toBe('')
     expect(card.natureKey).toBe('')
   })
