@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { POKEAPI } from '../../../src/lib/constants'
 import type { MoveDetail } from '../../../src/lib/types'
+import { dexNode, levelMove } from '../../__mocks__/fixtures'
 
 type Engine = typeof import('../../../src/lib/engine')
 
@@ -193,8 +194,8 @@ describe('stats and moves conversion', () => {
   })
 
   it('should read the level moves stored in a node', () => {
-    expect(engine.levelMovesOf({ customLevelMoves: [{ level: 1, name: 'X' }] } as never)).toHaveLength(1)
-    expect(engine.levelMovesOf({} as never)).toEqual([])
+    expect(engine.levelMovesOf(dexNode({ customLevelMoves: [levelMove({ name: 'X' })] }))).toHaveLength(1)
+    expect(engine.levelMovesOf(dexNode())).toEqual([])
   })
 })
 
@@ -389,14 +390,24 @@ describe('megaSpriteUrl', () => {
     expect(await engine.megaSpriteUrl('TATSUGIRI', 'zzz')).toBe('art:tatsugiri-mega-x')
   })
 
-  it('should return null when the species has no mega variety, no slug or the request fails', async () => {
+  it('should return null when the species has no mega variety', async () => {
     tatsugiri([v('tatsugiri')])
     expect(await engine.megaSpriteUrl('TATSUGIRI', 'Forma recta')).toBeNull()
+  })
+
+  it('should return null when the species has no slug', async () => {
     installFakeApi({})
     expect(await engine.megaSpriteUrl('TATSUGIRI', 'Forma recta')).toBeNull()
+  })
+
+  it('should return null when the request answers with an HTTP error', async () => {
     const api = tatsugiri([v('tatsugiri-mega-a'), v('tatsugiri-mega-b')])
     api.failing.add('https://p/tatsugiri-mega-a')
     expect(await engine.megaSpriteUrl('TATSUGIRI', 'Forma recta')).toBeNull()
+  })
+
+  it('should return null when the request fails because the network is offline', async () => {
+    tatsugiri([v('tatsugiri-mega-a'), v('tatsugiri-mega-b')])
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     expect(await engine.megaSpriteUrl('TATSUGIRI', 'Forma recta')).toBeNull()
   })
