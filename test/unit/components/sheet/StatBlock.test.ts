@@ -32,3 +32,49 @@ describe('StatBlock', () => {
     expect(wrapper.find('.sheet-stats-rec').exists()).toBe(false)
   })
 })
+
+describe('StatBlock tabs', () => {
+  async function select(wrapper: ReturnType<typeof mount>, label: string) {
+    const trigger = wrapper.findAll('.sheet-seg-item').find(t => t.text() === label)!
+    await trigger.trigger('mousedown', { button: 0, ctrlKey: false })
+    await wrapper.vm.$nextTick()
+  }
+
+  it('should show the EV values scaled to 252 when the EVs tab is selected', async () => {
+    const wrapper = mount(StatBlock, { props: base, attachTo: document.body })
+    await select(wrapper, 'EVs')
+    const values = wrapper.findAll('.hud-stat-val').map(v => v.text())
+    expect(values).toEqual(['252', '0', '252', '0', '4', '0'])
+    expect(wrapper.find('[aria-label="EV PS: 252 de 252"]').exists()).toBe(true)
+    const fills = wrapper.findAll('.hud-stat-fill').map(f => f.attributes('style') ?? '')
+    expect(fills[0]).toContain('width: 100%')
+    expect(fills[4]).toContain('width: 2%')
+    wrapper.unmount()
+  })
+
+  it('should show the IV values scaled to 31 when the IVs tab is selected', async () => {
+    const wrapper = mount(StatBlock, { props: { ...base, ivs: [31, 0, 15, 31, 31, 31] }, attachTo: document.body })
+    await select(wrapper, 'IVs')
+    expect(wrapper.findAll('.hud-stat-val').map(v => v.text())).toEqual(['31', '0', '15', '31', '31', '31'])
+    expect(wrapper.find('[aria-label="IV Ataque: 0 de 31"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('should treat missing values as zero and clamp bars to the maximum', async () => {
+    const wrapper = mount(StatBlock, { props: { ...base, evs: [300], ivs: [] }, attachTo: document.body })
+    await select(wrapper, 'EVs')
+    const fills = wrapper.findAll('.hud-stat-fill').map(f => f.attributes('style') ?? '')
+    expect(fills[0]).toContain('width: 100%')
+    expect(fills[1]).toContain('width: 0%')
+    wrapper.unmount()
+  })
+
+  it('should return to the base tab when IVs get hidden while selected', async () => {
+    const wrapper = mount(StatBlock, { props: base, attachTo: document.body })
+    await select(wrapper, 'IVs')
+    await wrapper.setProps({ showIvs: false })
+    expect(wrapper.findAll('.sheet-seg-item').map(t => t.text())).toEqual(['Base', 'EVs'])
+    expect(wrapper.find('[role="tabpanel"][data-state="active"]').attributes('id') ?? '').toContain('base')
+    wrapper.unmount()
+  })
+})

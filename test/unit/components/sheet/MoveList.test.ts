@@ -50,3 +50,22 @@ describe('MoveList', () => {
     expect(names[1]).toContain('#100 · Gigadrenado')
   })
 })
+
+describe('MoveList fallbacks', () => {
+  it('should label unknown moves with the card text and neutral defaults', () => {
+    const unknown = { moveIds: ['MYSTERY', 'OTHER'], moves: ['Misterio'] } as TemplateCardVM
+    const wrapper = mount(MoveList, { props: { card: unknown, gameData, nodeTypes: ['grass'], title: 'Mi set' } })
+    expect(wrapper.get('h2').text()).toBe('Mi set')
+    const names = wrapper.findAll('.sheet-move-name').map(n => n.text())
+    expect(names).toEqual(['— · Misterio', '— · OTHER'])
+    expect(wrapper.findAll('.sheet-move-meta').map(n => n.text())).toEqual(['— · Cobertura', '— · Cobertura'])
+    expect(wrapper.findAll('.sheet-move-pot').map(n => n.text())).toEqual(['—', '—'])
+    expect(wrapper.find('.sheet-move-acc').exists()).toBe(false)
+  })
+
+  it('should mark the moves of the Pokémon type as STAB and show their accuracy', () => {
+    const wrapper = mount(MoveList, { props: { card, gameData, nodeTypes: ['grass'] } })
+    expect(wrapper.findAll('.sheet-move-meta')[0].text()).toContain('STAB')
+    expect(wrapper.findAll('.sheet-move-acc').map(n => n.text())).toEqual(['100', '90'])
+  })
+})
