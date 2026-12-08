@@ -3,6 +3,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 import AppHeader from '../../../src/components/AppHeader.vue'
 import { loadSpeciesIndex } from '../../../src/lib/engine'
 
+const expectedMatches = async (text: string) =>
+  (await loadSpeciesIndex()).filter(e => e.name.toLowerCase().includes(text)).slice(0, 40)
+
 async function mountHeader() {
   const wrapper = mount(AppHeader, { props: { view: 'pokedex' } })
   await flushPromises()
@@ -88,7 +91,8 @@ describe('AppHeader search interaction', () => {
     const items = wrapper.findAll('.search-drop-item')
     expect(items[items.length - 1].classes()).toContain('is-highlight')
     await input.trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('select')).toHaveLength(1)
+    const expected = await expectedMatches('char')
+    expect(wrapper.emitted('select')).toEqual([[expected[items.length - 1].internalName]])
     expect((input.element as HTMLInputElement).value).toBe('')
     expect(wrapper.find('.hud-search-drop').exists()).toBe(false)
   })
@@ -100,7 +104,8 @@ describe('AppHeader search interaction', () => {
     await items[2].trigger('mouseenter')
     expect(items[2].classes()).toContain('is-highlight')
     await items[2].trigger('mousedown')
-    expect(wrapper.emitted('select')).toHaveLength(1)
+    const expected = await expectedMatches('char')
+    expect(wrapper.emitted('select')).toEqual([[expected[2].internalName]])
   })
 
   it('should close the dropdown on Escape and clear everything when the input is emptied', async () => {

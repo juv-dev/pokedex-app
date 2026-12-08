@@ -323,12 +323,21 @@ describe('ConfigureView drafts and filters', () => {
     expect(wrapper.get('.cfg-empty').text()).toContain('Nada coincide')
   })
 
-  it('should filter by box', async () => {
+  it('should filter by the box chosen in the box picker and restore every box', async () => {
     const { wrapper } = mountView([
+      mon({ internalName: 'EEVEE', inParty: true, boxIndex: null, boxName: '', boxSlot: null }),
       mon({ internalName: 'CHARIZARD', boxIndex: 0, boxName: 'Caja 1' }),
       mon({ internalName: 'PIKACHU', boxIndex: 1, boxName: 'Caja 2', boxSlot: 0 })
     ])
     await wrapper.findAll('.cfg-scope-tab')[2].trigger('click')
+    expect(wrapper.findAll('.cfg-card')).toHaveLength(2)
+
+    const picker = wrapper.get('select[aria-label="Filtrar por caja"]')
+    await picker.setValue('1')
+    expect(wrapper.findAll('.cfg-card')).toHaveLength(1)
+    expect(wrapper.get('.cfg-card').text()).toContain('Pikachu')
+
+    await picker.setValue('all')
     expect(wrapper.findAll('.cfg-card')).toHaveLength(2)
   })
 
@@ -343,13 +352,37 @@ describe('ConfigureView drafts and filters', () => {
   })
 
   it('should reset what it evaluated when another save is loaded', async () => {
-    const summary = mon({ internalName: 'CHARIZARD', inParty: true })
+    const set = await recommendedSetFor('DUSTOX')
+    expect(set).toBeTruthy()
+    const summary: TeamSummary = {
+      ...mon({ internalName: 'DUSTOX', inParty: true, types: ['bug', 'poison'] }),
+      raw: {
+        __class: 'Pokemon',
+        __ivars: {
+          '@personalID': 1,
+          '@level': 100,
+          '@nature': set!.nature ?? 'HARDY',
+          '@ability': set!.ability ?? '',
+          '@item': set!.item ?? '',
+          '@ev': Object.fromEntries(STAT_KEYS.map((k, i) => [k, set!.evs[i] ?? 0])),
+          '@iv': Object.fromEntries(STAT_KEYS.map((k, i) => [k, set!.ivs[i] ?? 31])),
+          '@moves': set!.moves.map(m => ({ __ivars: { '@id': m.id, '@pp': m.pp, '@ppup': 0 } }))
+        }
+      }
+    }
     const { wrapper, idle } = mountView([summary])
     await idle()
+    await flushPromises()
+    expect(wrapper.get('.cfg-card').text()).toMatch(/mejor configuración/i)
+    expect(wrapper.find('.cfg-alldone').exists()).toBe(true)
+
     await wrapper.setProps({ saveId: 'save:other' })
     await idle()
     await flushPromises()
     expect(wrapper.findAll('.cfg-card')).toHaveLength(1)
+    expect(wrapper.get('.cfg-card').text()).not.toMatch(/mejor configuración/i)
+    expect(wrapper.find('.cfg-alldone').exists()).toBe(false)
+    expect(wrapper.text()).toContain('1 pendientes')
   })
 
   it('should open the review when there are drafts', async () => {
