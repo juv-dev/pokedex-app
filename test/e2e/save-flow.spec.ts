@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
 import { asInt, collectPokemon, hashGet, ivarGet, load, symOrStr } from '../../src/lib/marshalCodec.mjs'
+import { expect, test } from './fixtures'
 import { arr, hash, marshal, obj, str, sym, type MNode } from '../__mocks__/marshalBytes'
 
 const STAT_KEYS = ['HP', 'ATTACK', 'DEFENSE', 'SPECIAL_ATTACK', 'SPECIAL_DEFENSE', 'SPEED']
@@ -38,10 +38,6 @@ function saveFile(): Buffer {
   return Buffer.from(marshal(root))
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.route('https://pokeapi.co/**', route => route.fulfill({ status: 404, body: '{}' }))
-})
-
 test.describe('save editing flow', () => {
   test('should import a save, configure a Pokémon and export the edited copy', async ({ page }) => {
     await page.goto('/')
@@ -72,8 +68,8 @@ test.describe('save editing flow', () => {
     const mons = collectPokemon(load(Uint8Array.from(exported)))
     expect(mons).toHaveLength(2)
 
-    const edited = mons.find((m: { node: unknown }) => asInt(ivarGet(m.node, '@personalID')) === 1)!
-    const untouched = mons.find((m: { node: unknown }) => asInt(ivarGet(m.node, '@personalID')) === 2)!
+    const edited = mons.find(m => asInt(ivarGet(m.node, '@personalID')) === 1)!
+    const untouched = mons.find(m => asInt(ivarGet(m.node, '@personalID')) === 2)!
 
     const evs = STAT_KEYS.map(key => asInt(hashGet(ivarGet(edited.node, '@ev'), key)))
     expect(evs.reduce((sum: number, value: number | null) => sum + (value ?? 0), 0)).toBeGreaterThan(0)

@@ -1,8 +1,4 @@
-import { expect, test } from '@playwright/test'
-
-test.beforeEach(async ({ page }) => {
-  await page.route('https://pokeapi.co/**', route => route.fulfill({ status: 404, body: '{}' }))
-})
+import { expect, test } from './fixtures'
 
 test.describe('pokédex', () => {
   test('should show the brand, the section switch and the species grid', async ({ page }) => {
