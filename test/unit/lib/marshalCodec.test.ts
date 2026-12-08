@@ -253,10 +253,13 @@ describe('structuralDiff', () => {
     expect(diff(many(1), many(2)).length).toBeLessThanOrEqual(101)
   })
 
-  it('should walk shared nodes only once', () => {
+  it('should walk a shared node only once per counterpart', () => {
     const shared = arr(1)
-    const a = arr(shared, shared)
-    const b = arr(arr(2), arr(2))
-    expect(diff(a, b)).toEqual(['$[0][0]'])
+    expect(diff(arr(shared, shared), arr(arr(1), arr(1)))).toEqual([])
+  })
+
+  it('should report a shared node compared against a different counterpart', () => {
+    const shared = arr(1)
+    expect(diff(arr(shared, shared), arr(arr(1), arr(2)))).toEqual(['$[1][0]'])
   })
 })

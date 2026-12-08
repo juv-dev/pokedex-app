@@ -362,7 +362,7 @@ export function applyDraftChanges(bytes: Uint8Array, drafts: readonly DraftLike[
       const loc = locFromKey(draft.instanceKey)
       if (loc && loc.box != null && loc.slot != null) target = byLoc.get(`box${loc.box}:${loc.slot}`)
       else if (loc) {
-        target = mons.find(m => m.inParty && !claimedTeam.has(m.node) && symOrStr(ivarGet(m.node, '@species')) === draft.speciesId)
+        target = mons.find(m => m.inParty && asInt(ivarGet(m.node, '@personalID')) == null && !claimedTeam.has(m.node) && symOrStr(ivarGet(m.node, '@species')) === draft.speciesId)
         if (target) claimedTeam.add(target.node)
       }
     }

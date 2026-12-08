@@ -145,6 +145,16 @@ describe('applyDraftChanges matching', () => {
     expect(result.applied).toBe(2)
   })
 
+  it('should never let a location fallback claim a Pokémon that has a personal id', () => {
+    const bytes = save([mon('BULBASAUR'), mon('PIKACHU', { pid: 7 }), mon('PIKACHU')])
+    const result = applyDraftChanges(bytes, [draft('loc:team:BULBASAUR', 'BULBASAUR'), draft('loc:team:PIKACHU', 'PIKACHU')])
+    expect(result.records.map(r => r.applied)).toEqual([true, true])
+    const evs = collectPokemon(load(result.output)).map(m => ivarGet(m.node, '@ev'))
+    const untouched = collectPokemon(load(bytes)).map(m => ivarGet(m.node, '@ev'))
+    expect(evs[1]).toEqual(untouched[1])
+    expect(evs[2]).not.toEqual(untouched[2])
+  })
+
   it('should match box Pokémon by box and slot and describe their location', () => {
     const bytes = save([], [[null, mon('BULBASAUR')]])
     const result = applyDraftChanges(bytes, [draft('loc:box0:1:x', 'BULBASAUR')])
