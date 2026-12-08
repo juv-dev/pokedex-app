@@ -31,7 +31,9 @@ pnpm dev
 | `pnpm dev` | Start the Vite dev server |
 | `pnpm build` | Type-check and build for production |
 | `pnpm preview` | Preview the production build |
-| `pnpm test` | Run the test suite with Vitest |
+| `pnpm test` | Run the unit tests with Vitest |
+| `pnpm run test:coverage` | Run the unit tests with coverage (90% threshold) |
+| `pnpm run test:e2e` | Run the Playwright end to end tests |
 
 ## Data pipeline
 
@@ -44,6 +46,10 @@ src/
   components/   Vue components (HUD, dex rail, sheets, save view)
   data/         Generated game data and competitive set templates
   lib/          Domain logic (engine, movepool, templates, save parsing)
+test/
+  unit/         Vitest unit tests
+  e2e/          Playwright end to end tests
+  __mocks__/    Test helpers
 ```
 
 ## Assets
